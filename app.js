@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp || { expand: () => {}, showAlert: (msg, cb) => { alert(msg); if(cb) cb(); }, close: () => {}, initDataUnsafe: {} };
 tg.expand();
 
-const BACKEND_URL = "https://tuition-maritime-hopes-somerset.trycloudflare.com";
+const BACKEND_URL = "https://gunaza-film-bot.onrender.com";
 
 const catalog = [
     {
