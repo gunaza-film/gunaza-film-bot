@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ti">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ጉናዛ ፊልም ፕሮዳክሽን - Gunaza Film Production</title>
+    <script src="https://telegram.org"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>🎬 ጉናዛ ፊልም ፕሮዳክሽን</h1>
+        <p>Gunaza Film Production • ዓዲግራት (Adigrat)</p>
+    </header>
+
+    <div class="promo-banner">
+        <h3>🔥 25% OFF - ንመንፈሳዊ ስራሕቲ (Spiritual Works)</h3>
+        <p>ንመዝሙር ቪድዮ ክሊፕ፣ መንፈሳዊ ድራማታትን ናይ ቤተክርስትያን ጉባኤታትን ፍሉይ 25% ቅናሽ ኣዳሊና ኣለና!</p>
+    </div>
+
+    <div class="tabs-container" id="categoryTabs"></div>
+    <div class="packages-container" id="packagesList"></div>
+
+    <footer>
+        <p>📍 ኣድራሻ፡ ዓዲግራት (Adigrat)</p>
+        <p>📞 0966971275 / 0951413121</p>
+    </footer>
+
+    <div class="modal" id="bookingModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 style="color: var(--gold);" id="modalPkgTitle">ፓኬጅ ምዝገባ</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+
+            <form id="bookingForm">
+                <div class="form-group">
+                    <label>ምሉእ ሽም (Full Name) *</label>
+                    <input type="text" id="fullName" class="form-control" required placeholder="ንኣብነት፡ ኣበበ ከበደ">
+                </div>
+
+                <div class="form-group">
+                    <label>ቁጽሪ ስልኪ (Phone Number) *</label>
+                    <input type="tel" id="phone" class="form-control" required placeholder="09...">
+                </div>
+
+                <div class="form-group">
+                    <label>ዕለት ፕሮግራም (Event Date) *</label>
+                    <input type="date" id="eventDate" class="form-control" required>
+                    <small id="dateStatus" style="display:block; margin-top:4px;"></small>
+                </div>
+
+                <div class="form-group">
+                    <label>ሰዓት / እዋን (Time Slot) *</label>
+                    <select id="timeSlot" class="form-control" required>
+                        <option value="ንግሆ (Morning)">ንግሆ (Morning)</option>
+                        <option value="ድሕሪ ቀትሪ (Afternoon)">ድሕሪ ቀትሪ (Afternoon)</option>
+                        <option value="ሙሉእ መዓልቲ (Full Day)" selected>ሙሉእ መዓልቲ (Full Day)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>ቦታ ፕሮግራም (Event Location) *</label>
+                    <input type="text" id="location" class="form-control" required placeholder="ንኣብነት፡ ዓዲግራት / መቐለ">
+                </div>
+
+                <div class="checkbox-group" id="spiritualBox">
+                    <input type="checkbox" id="isSpiritual" onchange="updatePriceCalculations()">
+                    <label for="isSpiritual" style="margin:0; color: var(--gold-light); font-weight:600;">
+                        መንፈሳዊ ስራሕ እዩ (25% Discount ተጠቀም)
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label>ተወሳኺ ሓበሬታ / ርኢቶ (Notes)</label>
+                    <textarea id="notes" class="form-control" rows="2" placeholder="ዝኾነ ተወሳኺ ጠለብ እንተሃልዩ..."></textarea>
+                </div>
+
+                <div class="terms-box">
+                    <strong>📜 ሕግታትን ቅድመ-ኩነታትን (Terms & Conditions):</strong><br>
+                    <strong>1. ቅድመ-ክፍሊት:</strong> ዕለት ንምሓዝ ካብ ጠቕላላ ዋጋ 50% ቅድመ-ክፍሊት ይኽፈል። ንንብረት ክራይ 100% ሙሉእ ክፍሊት።<br>
+                    <strong>2. ናይ መጓዓዝያ ወጻኢ:</strong> ካብ ከተማ መቐለ ወጻኢ ንዝግበሩ ናይ ደገ ስእልታት (Outdoor) ወይ ድግሳት ናይ መጓዓዝያን መዕረፍን ወጻኢ ብዓሚል ይሽፈን።<br>
+                    <strong>3. ዝወሃበሉ ግዜ:</strong> ዝተስተኻኸሉ ፎቶታት ኣብ ውሽጢ 1–2 ሰሙን፣ ሙሉእ ቪድዮን ኣልቡምን ድማ ኣብ ውሽጢ 3–4 ሰሙን ይረከብ።
+                </div>
+
+                <div class="payment-accounts">
+                    <strong>💳 መኽፈሊ ኣካውንታት (Account Holder: ቅዱስ ሰለሞን ግርማይ)</strong><br>
+                    📱 <strong>Telebirr:</strong> 0966971275 / 0951413121<br>
+                    🏦 <strong>CBE (ንግድ ባንክ):</strong> 1000710399283
+                </div>
+
+                <div class="deposit-warning" id="depositWarning"></div>
+
+                <div class="form-group">
+                    <label>ቁጽሪ መረጋገጺ ክፍሊት (Transaction Reference ID) *</label>
+                    <input type="text" id="txId" class="form-control" required placeholder="ንኣብነት፡ FT2435...">
+                </div>
+
+                <div class="form-group">
+                    <label>ናይ ክፍሊት ስክሪንሾት ስቐሉ (Payment Receipt Image) *</label>
+                    <input type="file" id="receiptFile" class="form-control" accept="image/*" required>
+                </div>
+
+                <button type="submit" id="submitBtn" class="btn-submit">ትእዛዝ ለኣኽ (Submit Order)</button>
+            </form>
+        </div>
+    </div>
+
+        <div class="modal" id="successModal" style="z-index: 300;">
+        <div class="modal-content" style="text-align: center; padding: 30px 20px;">
+            <div style="font-size: 3.5rem; margin-bottom: 10px;">🎉</div>
+            <h2 style="color: var(--gold); margin-bottom: 10px;">ትእዛዝኩም ብዓወት ተላኢኹ ኣሎ!</h2>
+            <p style="color: var(--text-main); font-size: 0.95rem; line-height: 1.6; margin-bottom: 20px;">
+                የቐንየልና! ናይ ክፍሊት ስክሪንሾትኩም ናብ <strong>ጉናዛ ፊልም ፕሮዳክሽን</strong> በጺሑ ኣሎ።<br>
+                ኣድሚን ምስ ኣረጋገጾ ብቐጥታ ኣብ Telegram ዲጂታል መረጋገጺ (Receipt) ክለኣኸልኩም እዩ።
+            </p>
+            <button class="btn-book" onclick="finishOrder()">ሕራይ (Done)</button>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
