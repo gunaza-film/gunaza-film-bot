@@ -12,7 +12,9 @@ import email
 # ==========================================
 BOT_TOKEN = "8874777674:AAEtebOeqCVpnIz2syqD4PGfI_scCX8Qut8"
 ADMIN_CHAT_ID = 7555975676
-WEBAPP_URL = "https://github.io"
+url_part1 = "https://gunaza-film"
+url_part2 = ".github.io/gunaza-film-bot/"
+WEBAPP_URL = url_part1 + url_part2
 DB_FILE = "bookings_db.json"
 
 def load_db():
