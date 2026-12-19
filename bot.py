@@ -12,7 +12,7 @@ import email
 # ==========================================
 BOT_TOKEN = "8874777674:AAEtebOeqCVpnIz2syqD4PGfI_scCX8Qut8"
 ADMIN_CHAT_ID = 7555975676
-WEBAPP_URL = "https://efficiently-texas-advance-temperatures.trycloudflare.com/www/index.html" 
+WEBAPP_URL = "https://github.io"
 DB_FILE = "bookings_db.json"
 
 def load_db():
@@ -238,4 +238,5 @@ class MiniAppHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     threading.Thread(target=poll_telegram, daemon=True).start()
     print("🚀 Gunaza Film Production Server Running on Port 8080...")
-    HTTPServer(("0.0.0.0", 8080), MiniAppHandler).serve_forever()
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), MiniAppHandler).serve_forever()
+
