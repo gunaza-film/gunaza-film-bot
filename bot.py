@@ -149,7 +149,7 @@ def poll_telegram():
                         )
                 tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
 
-                elif action == "reject":
+elif action == "reject":
                     order["status"] = "rejected"
                     save_db(db)
                     tg_api("editMessageCaption", {
