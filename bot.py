@@ -105,16 +105,8 @@ def poll_telegram():
                             db["blocked_dates"].remove(d)
                             save_db(db)
                         tg_api("sendMessage", {"chat_id": chat_id, "text": f"🔓 ዕለት {d} ተኸፊቱ ኣሎ።"})
-            elif "callback_query" in update:
-                cq = update["callback_query"]
-                tg_api("answerCallbackQuery", {"callback_query_id": cq["id"]})
-                action, order_id = cq["data"].split("_", 1)
-                db = load_db()
-                order = db["orders"].get(order_id)
-                if not order:
-                    continue
                 
-                event_date = order["e            elif "callback_query" in update:
+             elif "callback_query" in update:
                 cq = update["callback_query"]
                 tg_api("answerCallbackQuery", {"callback_query_id": cq["id"]})
                 action, order_id = cq["data"].split("_", 1)
