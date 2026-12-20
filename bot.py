@@ -196,79 +196,90 @@ class MiniAppHandler(BaseHTTPRequestHandler):
             self.wfile.write(b"Gunaza Film Production Bot Server is Live!")
 
     def do_POST(self):
-        if self.path == "/api/book":
-            content_type = self.headers.get("Content-Type", "")
-            content_length = int(self.headers.get("Content-Length", 0))
-            raw_body = self.rfile.read(content_length)
+        if self.path in ["/api/submit_order", "/api/book"]:
+            try:
+                content_type = self.headers.get("Content-Type", "")
+                content_length = int(self.headers.get("Content-Length", 0))
+                raw_body = self.rfile.read(content_length)
 
-            raw_email = f"Content-Type: {content_type}\r\n\r\n".encode("utf-8") + raw_body
-            msg = email.message_from_bytes(raw_email)
+                raw_email = f"Content-Type: {content_type}\r\n\r\n".encode("utf-8") + raw_body
+                msg = email.message_from_bytes(raw_email)
 
-            fields = {}
-            file_bytes = b""
-            filename = "receipt.jpg"
-            file_ct = "image/jpeg"
+                fields = {}
+                file_bytes = b""
+                filename = "receipt.jpg"
+                file_ct = "image/jpeg"
 
-            for part in msg.walk():
-                if part.get_content_maintype() == "multipart":
-                    continue
-                name = part.get_param("name", header="Content-Disposition")
-                if part.get_filename():
-                    filename = part.get_filename()
-                    file_ct = part.get_content_type()
-                    file_bytes = part.get_payload(decode=True)
-                elif name:
-                    fields[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
+                for part in msg.walk():
+                    if part.get_content_maintype() == "multipart":
+                        continue
+                    name = part.get_param("name", header="Content-Disposition")
+                    if part.get_filename():
+                        filename = part.get_filename()
+                        file_ct = part.get_content_type()
+                        file_bytes = part.get_payload(decode=True)
+                    elif name:
+                        fields[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
 
-            order_id = "GF-" + uuid.uuid4().hex[:6].upper()
-            db = load_db()
-            db["orders"][order_id] = {
-                "full_name": fields.get("full_name", ""),
-                "phone": fields.get("phone", ""),
-                "category": fields.get("category", ""),
-                "package_title": fields.get("package_title", ""),
-                "total_price": fields.get("total_price", ""),
-                "deposit_amount": fields.get("deposit_amount", ""),
-                "event_date": fields.get("event_date", ""),
-                "time_slot": fields.get("time_slot", ""),
-                "location": fields.get("location", ""),
-                "notes": fields.get("notes", ""),
-                "payment_method": fields.get("payment_method", ""),
-                "customer_chat_id": fields.get("customer_chat_id", ""),
-                "status": "pending"
-            }
-            save_db(db)
+                order_id = "GF-" + uuid.uuid4().hex[:6].upper()
+                cust_chat_id = fields.get("user_id") or fields.get("customer_chat_id", "")
+                db = load_db()
+                db["orders"][order_id] = {
+                    "full_name": fields.get("full_name", ""),
+                    "phone": fields.get("phone", ""),
+                    "username": fields.get("username", ""),
+                    "category": fields.get("category", ""),
+                    "package_title": fields.get("package_title", ""),
+                    "is_spiritual": fields.get("is_spiritual", ""),
+                    "total_price": fields.get("total_price", ""),
+                    "deposit_amount": fields.get("deposit_amount", ""),
+                    "event_date": fields.get("event_date", ""),
+                    "time_slot": fields.get("time_slot", ""),
+                    "location": fields.get("location", ""),
+                    "tx_id": fields.get("tx_id", ""),
+                    "notes": fields.get("notes", ""),
+                    "customer_chat_id": cust_chat_id,
+                    "status": "pending"
+                }
+                save_db(db)
 
-            caption = (
-                f"🎬 ሓድሽ ትእዛዝ (New Booking)!\n"
-                f"━━━━━━━━━━━━━━\n"
-                f"🆔 Order ID: {order_id}\n"
-                f"👤 ዓሚል: {fields.get('full_name')}\n"
-                f"📞 ስልኪ: {fields.get('phone')}\n"
-                f"📦 ፓኬጅ: {fields.get('category')} - {fields.get('package_title')}\n"
-                f"📅 ዕለት: {fields.get('event_date')} ({fields.get('time_slot')})\n"
-                f"📍 ቦታ: {fields.get('location')}\n"
-                f"💰 ጠቕላላ: {fields.get('total_price')} ETB | ቅድመ ክፍሊት: {fields.get('deposit_amount')} ETB\n"
-                f"🏦 ባንኪ: {fields.get('payment_method')}\n"
-                f"📝 መተሓሳሰቢ: {fields.get('notes', 'የለን')}"
-            )
-            kb = {
-                "inline_keyboard": [[
-                    {"text": "✅ Approve Payment", "callback_data": f"approve_{order_id}"},
-                    {"text": "❌ Reject", "callback_data": f"reject_{order_id}"}
-                ]]
-            }
+                caption = (
+                    f"🎬 ሓድሽ ትእዛዝ (New Booking)!\n"
+                    f"━━━━━━━━━━━━━━\n"
+                    f"🆔 Order ID: {order_id}\n"
+                    f"👤 ዓሚል: {fields.get('full_name')} ({fields.get('username', '')})\n"
+                    f"📞 ስልኪ: {fields.get('phone')}\n"
+                    f"📦 ፓኬጅ: {fields.get('category')} - {fields.get('package_title')}\n"
+                    f"⛪ መንፈሳዊ ቅናሽ: {fields.get('is_spiritual', 'ኣይኮነን')}\n"
+                    f"📅 ዕለት: {fields.get('event_date')} ({fields.get('time_slot')})\n"
+                    f"📍 ቦታ: {fields.get('location')}\n"
+                    f"💰 ጠቕላላ: {fields.get('total_price')} ETB | ቅድመ ክፍሊት: {fields.get('deposit_amount')} ETB\n"
+                    f"🧾 Transaction ID: {fields.get('tx_id', 'የለን')}\n"
+                    f"📝 መተሓሳሰቢ: {fields.get('notes', 'የለን')}"
+                )
+                kb = {
+                    "inline_keyboard": [[
+                        {"text": "✅ Approve Payment", "callback_data": f"approve_{order_id}"},
+                        {"text": "❌ Reject", "callback_data": f"reject_{order_id}"}
+                    ]]
+                }
 
-            if file_bytes:
-                tg_send_photo(ADMIN_CHAT_ID, caption, kb, filename, file_ct, file_bytes)
-            else:
-                tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": caption, "reply_markup": kb})
+                if file_bytes:
+                    tg_send_photo(ADMIN_CHAT_ID, caption, kb, filename, file_ct, file_bytes)
+                else:
+                    tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": caption, "reply_markup": kb})
 
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(json.dumps({"status": "success", "order_id": order_id}).encode("utf-8"))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_cors_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "ok", "order_id": order_id}).encode("utf-8"))
+            except Exception as e:
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.send_cors_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "error", "message": str(e)}).encode("utf-8"))
 
 if __name__ == "__main__":
     threading.Thread(target=poll_telegram, daemon=True).start()
