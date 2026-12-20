@@ -132,18 +132,23 @@ def poll_telegram():
                         "caption": old_cap + f"\n\n✅ APPROVED ({db['approved_counts'][event_date]}/2)"
                     })
                     if str(cust_id).isdigit():
-                        receipt = (
-                            f"🎉 **እንቋዕ ደስ በለኩም! ክፍሊትኩም ተረጋጊጹ ኣሎ።**\n"
-                            f"🎬 **ጉናዛ ፊልም ፕሮዳክሽን (Adigrat)**\n"
-                            f"🆔 Order ID: `{order_id}`\n"
-                            f"👤 ዓሚል: {order['full_name']}\n"
+                                               receipt = (
+                            f"🎉 እንቋዕ ደስ በለኩም {order['full_name']}!\n\n"
+                            f"✅ ተቐቢሉዎ ኣሎ፡ ዕለት ተታሒዙልኩም ኣሎ!\n"
+                            f"━━━━━━━━━━━━━━\n"
+                            f"🆔 Order ID: {order_id}\n"
                             f"📦 ፓኬጅ: {order['category']} - {order['package_title']}\n"
                             f"📅 ዕለት: {event_date} ({order['time_slot']})\n"
                             f"📍 ቦታ: {order['location']}\n"
                             f"💰 ጠቕላላ ዋጋ: {order['total_price']} ETB\n"
-                            f"💵 ዝተኸፈለ: {order['deposit_amount']} ETB"
+                            f"💵 ዝተኸፍለ: {order['deposit_amount']} ETB\n"
+                            f"━━━━━━━━━━━━━━\n"
+                            f"ስለ ዝመረፁና ኣዚና ኢና ነመስግን!\n"
+                            f"🎬 ጉናዛ ፊልም ፕሮዳክሽን\n"
+                            f"📞 +251951413121 / +251966971275"
                         )
-                        tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt, "parse_mode": "Markdown"})
+                        tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
+
                 elif action == "reject":
                     order["status"] = "rejected"
                     save_db(db)
@@ -152,7 +157,8 @@ def poll_telegram():
                         "caption": old_cap + "\n\n❌ REJECTED (ተነጺጉ)"
                     })
                     if str(cust_id).isdigit():
-                        tg_api("sendMessage", {"chat_id": int(cust_id), "text": "❌ ይቕሬታ! ዝለኣኽኩምዎ ክፍሊት ተቐባልነት ኣይረኸበን። ናብ 0966971275 ደውሉ።"})
+                      tg_api("sendMessage", {"chat_id": int(cust_id), "text": f"❌ ይቕሬታ {order['full_name']}! ናይ ክፍሊት መረጋገጺኹም (Order ID: {order_id}) ኣይተቐበለን። በጃኹም ትኽክለኛ ስክሪንሾት ደጊምኩም ልኣኹ ወይ በዚ ደውሉልና፦ +251951413121 / +251966971275"})
+                        
         time.sleep(1)
 
 class MiniAppHandler(BaseHTTPRequestHandler):
