@@ -8,7 +8,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 import email
 
 # ==========================================
-# CONFIGURATION (ነዞም ሰለስተ ቀይሮም)
+# CONFIGURATION
 # ==========================================
 BOT_TOKEN = "8874777674:AAEtebOeqCVpnIz2syqD4PGfI_scCX8Qut8"
 ADMIN_CHAT_ID = 7555975676
@@ -38,212 +38,240 @@ def tg_api(method, payload):
         print("Telegram API Error:", e)
         return {}
 
-def tg_send_photo(chat_id, photo_bytes, caption, reply_markup):
-    boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
+def tg_send_photo(chat_id, caption, reply_markup, filename, content_type, file_bytes):
     url = "https://" + "api.telegram.org/bot" + BOT_TOKEN + "/sendPhoto"
-    
-    body = []
+    boundary = "----WebKitFormBoundary" + uuid.uuid4().hex
+    body = bytearray()
+
     fields = {
         "chat_id": str(chat_id),
         "caption": caption,
         "reply_markup": json.dumps(reply_markup)
     }
     for k, v in fields.items():
-        body.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8"))
-    
-    body.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"receipt.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".encode("utf-8"))
-    body.append(photo_bytes)
-    body.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
-    
-    req = urllib.request.Request(url, data=b"".join(body), headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f'Content-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8"))
+
+    body.extend(f"--{boundary}\r\n".encode("utf-8"))
+    body.extend(f'Content-Disposition: form-data; name="photo"; filename="{filename}"\r\n'.encode("utf-8"))
+    body.extend(f"Content-Type: {content_type}\r\n\r\n".encode("utf-8"))
+    body.extend(file_bytes)
+    body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+
+    req = urllib.request.Request(url, data=bytes(body), headers={
+        "Content-Type": f"multipart/form-data; boundary={boundary}"
+    })
     try:
         with urllib.request.urlopen(req) as res:
-            print("Photo Sent Successfully!")
             return json.loads(res.read().decode("utf-8"))
     except Exception as e:
-        print("Photo Send Error:", e)
+        print("Telegram Photo Error:", e)
         return {}
-
-
 def poll_telegram():
     offset = 0
     print("🤖 Telegram Bot Polling Started...")
     while True:
-        res = tg_api("getUpdates", {"offset": offset, "timeout": 20})
-        for update in res.get("result", []):
-            offset = update["update_id"] + 1
-            
-            if "message" in update:
-                msg = update["message"]
-                chat_id = msg["chat"]["id"]
-                text = msg.get("text", "")
-                
-                if text.startswith("/start"):
-                    tg_api("sendMessage", {
-                        "chat_id": chat_id,
-                        "text": "እንቋዕ ናብ **ጉናዛ ፊልም ፕሮዳክሽን (Gunaza Film Production)** ብደሓን መጻእኩም! 🎥\n\nፓኬጃትና ንምርኣይን ዕለት ንምሓዝን ነቲ ኣብ ታሕቲ ዘሎ መልጎም ጠውቑ፦",
-                        "parse_mode": "Markdown",
-                        "reply_markup": {
-                            "inline_keyboard": [[{"text": "🎬 ጉናዛ ፊልም ፕሮዳክሽን ክፈት (Open App)", "web_app": {"url": WEBAPP_URL}}]]
-                        }
-                    })
-                elif text.startswith("/block") and chat_id == ADMIN_CHAT_ID:
-                    parts = text.split()
-                    if len(parts) > 1:
-                        d = parts[1].strip()
-                        db = load_db()
-                        if d not in db["blocked_dates"]:
-                            db["blocked_dates"].append(d)
-                            save_db(db)
-                        tg_api("sendMessage", {"chat_id": chat_id, "text": f"🔒 ዕለት {d} ተዓጽዩ ኣሎ።"})
-                elif text.startswith("/unblock") and chat_id == ADMIN_CHAT_ID:
-                    parts = text.split()
-                    if len(parts) > 1:
-                        d = parts[1].strip()
-                        db = load_db()
-                        if d in db["blocked_dates"]:
-                            db["blocked_dates"].remove(d)
-                            save_db(db)
-                        tg_api("sendMessage", {"chat_id": chat_id, "text": f"🔓 ዕለት {d} ተኸፊቱ ኣሎ።"})
-                
-             elif "callback_query" in update:
-                cq = update["callback_query"]
-                tg_api("answerCallbackQuery", {"callback_query_id": cq["id"]})
-                action, order_id = cq["data"].split("_", 1)
-                db = load_db()
-                order = db["orders"].get(order_id)
-                if order:
-                    msg_id = cq["message"]["message_id"]
-                    old_cap = cq["message"].get("caption", "")
-                    event_date = order["event_date"]
-                    cust_id = str(order.get("customer_chat_id", ""))
-                    if action == "approve":
-                        cnt = db["approved_counts"].get(event_date, 0)
-                        if cnt >= 2:
-                            tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": f"⚠️ ዕለት {event_date} ድሮ 2 ትእዛዝ ተታሒዙ እዩ!"})
-                            continue
-                        order["status"] = "approved"
-                        db["approved_counts"][event_date] = cnt + 1
-                        save_db(db)
-                        tg_api("editMessageCaption", {
-                            "chat_id": ADMIN_CHAT_ID,
-                            "message_id": msg_id,
-                            "caption": old_cap + f"\n\n✅ APPROVED ({db['approved_counts'][event_date]}/2)"
-                        })
-                        if cust_id.isdigit():
-                            receipt = (
-                                f"🎉 እንቋዕ ደስ በለኩም {order['full_name']}!\n\n"
-                                f"✅ ተቐቢሉዎ ኣሎ፡ ዕለት ተታሒዙልኩም ኣሎ!\n"
-                                f"━━━━━━━━━━━━━━\n"
-                                f"🆔 Order ID: {order_id}\n"
-                                f"📦 ፓኬጅ: {order['category']} - {order['package_title']}\n"
-                                f"📅 ዕለት: {event_date} ({order['time_slot']})\n"
-                                f"📍 ቦታ: {order['location']}\n"
-                                f"💰 ጠቕላላ ዋጋ: {order['total_price']} ETB\n"
-                                f"💵 ዝተኸፍለ: {order['deposit_amount']} ETB\n"
-                                f"━━━━━━━━━━━━━━\n"
-                                f"ስለ ዝመረፁና ኣዚና ኢና ነመስግን!\n"
-                                f"🎬 ጉናዛ ፊልም ፕሮዳክሽን\n"
-                                f"📞 +251951413121 / +251966971275"
-                            )
-                            tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
-                    elif action == "reject":
-                        order["status"] = "rejected"
-                        save_db(db)
-                        tg_api("editMessageCaption", {
-                            "chat_id": ADMIN_CHAT_ID,
-                            "message_id": msg_id,
-                            "caption": old_cap + "\n\n❌ REJECTED (ተነጺጉ)"
-                        })
-                        if cust_id.isdigit():
-                            tg_api("sendMessage", {"chat_id": int(cust_id), "text": f"❌ ይቕሬታ {order['full_name']}! ናይ ክፍሊት መረጋገጺኹም (Order ID: {order_id}) ኣይተቐበለን። በጃኹም ትኽክለኛ ስክሪንሾት ደጊምኩም ልኣኹ ወይ በዚ ደውሉልና፦ +251951413121 / +251966971275"})
-        time.sleep(1)
+        try:
+            res = tg_api("getUpdates", {"offset": offset, "timeout": 20})
+            for update in res.get("result", []):
+                offset = update["update_id"] + 1
 
+                if "message" in update:
+                    msg = update["message"]
+                    chat_id = msg["chat"]["id"]
+                    text = msg.get("text", "")
 
+                    if text.startswith("/start"):
+                        tg_api("sendMessage", {
+                            "chat_id": chat_id,
+                            "text": "እንቋዕ ናብ **ጉናዛ ፊልም ፕሮዳክሽን (Gunaza Film Production)** ብደሓን መጻእኩም! 🎥\n\nፓኬጃትና ንምርኣይን ዕለት ንምሓዝን ነቲ ኣብ ታሕቲ ዘሎ መልጎም ጠውቑ፦",
+                            "parse_mode": "Markdown",
+                            "reply_markup": {
+                                "inline_keyboard": [[{"text": "🎬 ጉናዛ ፊልም ፕሮዳክሽን ክፈት (Open App)", "web_app": {"url": WEBAPP_URL}}]]
+                            }
+                        })
+                    elif text.startswith("/block") and chat_id == ADMIN_CHAT_ID:
+                        parts = text.split()
+                        if len(parts) > 1:
+                            d = parts[1].strip()
+                            db = load_db()
+                            if d not in db["blocked_dates"]:
+                                db["blocked_dates"].append(d)
+                                save_db(db)
+                            tg_api("sendMessage", {"chat_id": chat_id, "text": f"🔒 ዕለት {d} ተዓጽዩ ኣሎ።"})
+                    elif text.startswith("/unblock") and chat_id == ADMIN_CHAT_ID:
+                        parts = text.split()
+                        if len(parts) > 1:
+                            d = parts[1].strip()
+                            db = load_db()
+                            if d in db["blocked_dates"]:
+                                db["blocked_dates"].remove(d)
+                                save_db(db)
+                            tg_api("sendMessage", {"chat_id": chat_id, "text": f"🔓 ዕለት {d} ተኸፊቱ ኣሎ።"})
+
+                elif "callback_query" in update:
+                    cq = update["callback_query"]
+                    tg_api("answerCallbackQuery", {"callback_query_id": cq["id"]})
+                    action, order_id = cq["data"].split("_", 1)
+                    db = load_db()
+                    order = db["orders"].get(order_id)
+                    if order:
+                        msg_id = cq["message"]["message_id"]
+                        old_cap = cq["message"].get("caption", "")
+                        event_date = order["event_date"]
+                        cust_id = str(order.get("customer_chat_id", ""))
+
+                        if action == "approve":
+                            cnt = db["approved_counts"].get(event_date, 0)
+                            if cnt >= 2:
+                                tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": f"⚠️ ዕለት {event_date} ድሮ 2 ትእዛዝ ተታሒዙ እዩ!"})
+                                continue
+                            order["status"] = "approved"
+                            db["approved_counts"][event_date] = cnt + 1
+                            save_db(db)
+                            tg_api("editMessageCaption", {
+                                "chat_id": ADMIN_CHAT_ID,
+                                "message_id": msg_id,
+                                "caption": old_cap + f"\n\n✅ APPROVED ({db['approved_counts'][event_date]}/2)"
+                            })
+                            if cust_id.isdigit():
+                                receipt = (
+                                    f"🎉 እንቋዕ ደስ በለኩም {order['full_name']}!\n\n"
+                                    f"✅ ተቐቢሉዎ ኣሎ፡ ዕለት ተታሒዙልኩም ኣሎ!\n"
+                                    f"━━━━━━━━━━━━━━\n"
+                                    f"🆔 Order ID: {order_id}\n"
+                                    f"📦 ፓኬጅ: {order['category']} - {order['package_title']}\n"
+                                    f"📅 ዕለት: {event_date} ({order['time_slot']})\n"
+                                    f"📍 ቦታ: {order['location']}\n"
+                                    f"💰 ጠቕላላ ዋጋ: {order['total_price']} ETB\n"
+                                    f"💵 ዝተኸፍለ: {order['deposit_amount']} ETB\n"
+                                    f"━━━━━━━━━━━━━━\n"
+                                    f"ስለ ዝመረፁና ኣዚና ኢና ነመስግን!\n"
+                                    f"🎬 ጉናዛ ፊልም ፕሮዳክሽን\n"
+                                    f"📞 +251951413121 / +251966971275"
+                                )
+                                tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
+
+                        elif action == "reject":
+                            order["status"] = "rejected"
+                            save_db(db)
+                            tg_api("editMessageCaption", {
+                                "chat_id": ADMIN_CHAT_ID,
+                                "message_id": msg_id,
+                                "caption": old_cap + "\n\n❌ REJECTED (ተነጺጉ)"
+                            })
+                            if cust_id.isdigit():
+                                tg_api("sendMessage", {
+                                    "chat_id": int(cust_id),
+                                    "text": f"❌ ይቕሬታ {order['full_name']}! ናይ ክፍሊት መረጋገጺኹም (Order ID: {order_id}) ኣይተቐበለን። በጃኹም ትኽክለኛ ስክሪንሾት ደጊምኩም ልኣኹ ወይ በዚ ደውሉልና፦ +251951413121 / +251966971275"
+                                })
+        except Exception as e:
+            print("Polling error:", e)
+            time.sleep(3)
 class MiniAppHandler(BaseHTTPRequestHandler):
-    def _cors(self):
+    def send_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def do_OPTIONS(self):
         self.send_response(200)
-        self._cors()
+        self.send_cors_headers()
         self.end_headers()
 
     def do_GET(self):
         if self.path == "/api/availability":
             db = load_db()
-            full = [d for d, c in db["approved_counts"].items() if c >= 2]
-            unavail = list(set(full + db["blocked_dates"]))
+            full_dates = [d for d, c in db["approved_counts"].items() if c >= 2] + db["blocked_dates"]
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self._cors()
+            self.send_cors_headers()
             self.end_headers()
-            self.wfile.write(json.dumps({"unavailable_dates": unavail}).encode("utf-8"))
+            self.wfile.write(json.dumps({"unavailable_dates": list(set(full_dates))}).encode("utf-8"))
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_cors_headers()
+            self.end_headers()
+            self.wfile.write(b"Gunaza Film Production Bot Server is Live!")
 
     def do_POST(self):
-        if self.path == "/api/submit_order":
+        if self.path == "/api/book":
             content_type = self.headers.get("Content-Type", "")
-            length = int(self.headers.get("Content-Length", 0))
-            raw_body = self.rfile.read(length)
-            
-            msg = email.message_from_bytes(b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + raw_body)
+            content_length = int(self.headers.get("Content-Length", 0))
+            raw_body = self.rfile.read(content_length)
+
+            raw_email = f"Content-Type: {content_type}\r\n\r\n".encode("utf-8") + raw_body
+            msg = email.message_from_bytes(raw_email)
+
             fields = {}
-            image_bytes = None
-            
+            file_bytes = b""
+            filename = "receipt.jpg"
+            file_ct = "image/jpeg"
+
             for part in msg.walk():
-                disp = part.get("Content-Disposition", "")
-                if "name=" in disp:
-                    name = disp.split('name="')[1].split('"')[0]
-                    if name == "receipt":
-                        image_bytes = part.get_payload(decode=True)
-                    else:
-                        fields[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
+                if part.get_content_maintype() == "multipart":
+                    continue
+                name = part.get_param("name", header="Content-Disposition")
+                if part.get_filename():
+                    filename = part.get_filename()
+                    file_ct = part.get_content_type()
+                    file_bytes = part.get_payload(decode=True)
+                elif name:
+                    fields[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
 
+            order_id = "GF-" + uuid.uuid4().hex[:6].upper()
             db = load_db()
-            event_date = fields.get("event_date", "")
-            if event_date in db["blocked_dates"] or db["approved_counts"].get(event_date, 0) >= 2:
-                self.send_response(400)
-                self._cors()
-                self.end_headers()
-                self.wfile.write(json.dumps({"status": "error", "message": "እዛ ዕለት ተታሒዛ እያ!"}).encode("utf-8"))
-                return
-
-            order_id = str(uuid.uuid4())[:8].upper()
-            fields["status"] = "pending"
-            db["orders"][order_id] = fields
+            db["orders"][order_id] = {
+                "full_name": fields.get("full_name", ""),
+                "phone": fields.get("phone", ""),
+                "category": fields.get("category", ""),
+                "package_title": fields.get("package_title", ""),
+                "total_price": fields.get("total_price", ""),
+                "deposit_amount": fields.get("deposit_amount", ""),
+                "event_date": fields.get("event_date", ""),
+                "time_slot": fields.get("time_slot", ""),
+                "location": fields.get("location", ""),
+                "notes": fields.get("notes", ""),
+                "payment_method": fields.get("payment_method", ""),
+                "customer_chat_id": fields.get("customer_chat_id", ""),
+                "status": "pending"
+            }
             save_db(db)
 
             caption = (
-                f"🆕 **ሓድሽ ትእዛዝ (#{order_id})**\n"
-                f"👤 ሽም: {fields.get('full_name')} ({fields.get('username')})\n"
-                f"📞 ስልኪ: `{fields.get('phone')}`\n"
-                f"🎬 ፓኬጅ: {fields.get('category')} - {fields.get('package_title')}\n"
-                f"⛪ 25% ቅናሽ: {fields.get('is_spiritual')}\n"
-                f"💰 ጠቕላላ ዋጋ: {fields.get('total_price')} ETB\n"
-                f"💵 ቅድመ-ክፍሊት: {fields.get('deposit_amount')} ETB\n"
-                f"📅 ዕለት: {event_date} ({fields.get('time_slot')})\n"
+                f"🎬 ሓድሽ ትእዛዝ (New Booking)!\n"
+                f"━━━━━━━━━━━━━━\n"
+                f"🆔 Order ID: {order_id}\n"
+                f"👤 ዓሚል: {fields.get('full_name')}\n"
+                f"📞 ስልኪ: {fields.get('phone')}\n"
+                f"📦 ፓኬጅ: {fields.get('category')} - {fields.get('package_title')}\n"
+                f"📅 ዕለት: {fields.get('event_date')} ({fields.get('time_slot')})\n"
                 f"📍 ቦታ: {fields.get('location')}\n"
-                f"🧾 Tx ID: `{fields.get('tx_id')}`\n"
-                f"📝 ርኢቶ: {fields.get('notes') or 'የለን'}"
+                f"💰 ጠቕላላ: {fields.get('total_price')} ETB | ቅድመ ክፍሊት: {fields.get('deposit_amount')} ETB\n"
+                f"🏦 ባንኪ: {fields.get('payment_method')}\n"
+                f"📝 መተሓሳሰቢ: {fields.get('notes', 'የለን')}"
             )
-            kb = {"inline_keyboard": [[{"text": "✅ Approve Payment", "callback_data": f"approve_{order_id}"}, {"text": "❌ Reject", "callback_data": f"reject_{order_id}"}]]}
-            if image_bytes:
-                res = tg_send_photo(ADMIN_CHAT_ID, image_bytes, caption, kb)
-                if not res.get("ok"):
-                    tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": caption, "reply_markup": kb})
+            kb = {
+                "inline_keyboard": [[
+                    {"text": "✅ Approve Payment", "callback_data": f"approve_{order_id}"},
+                    {"text": "❌ Reject", "callback_data": f"reject_{order_id}"}
+                ]]
+            }
+
+            if file_bytes:
+                tg_send_photo(ADMIN_CHAT_ID, caption, kb, filename, file_ct, file_bytes)
             else:
                 tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": caption, "reply_markup": kb})
 
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self._cors()
+            self.send_cors_headers()
             self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "order_id": order_id}).encode("utf-8"))
+            self.wfile.write(json.dumps({"status": "success", "order_id": order_id}).encode("utf-8"))
 
 if __name__ == "__main__":
     threading.Thread(target=poll_telegram, daemon=True).start()
-    print("🚀 Gunaza Film Production Server Running on Port 8080...")
-    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), MiniAppHandler).serve_forever()
-
+    port = int(os.environ.get("PORT", 8080))
+    print(f"🚀 Gunaza Film Production Server Running on Port {port}...")
+    HTTPServer(("0.0.0.0", port), MiniAppHandler).serve_forever()
