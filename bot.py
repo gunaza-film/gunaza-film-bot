@@ -147,7 +147,7 @@ def poll_telegram():
                             f"🎬 ጉናዛ ፊልም ፕሮዳክሽን\n"
                             f"📞 +251951413121 / +251966971275"
                         )
-                        tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
+                tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
 
                 elif action == "reject":
                     order["status"] = "rejected"
