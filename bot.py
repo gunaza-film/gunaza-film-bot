@@ -114,52 +114,59 @@ def poll_telegram():
                 if not order:
                     continue
                 
-                event_date = order["event_date"]
-                cust_id = order["user_id"]
-                msg_id = cq["message"]["message_id"]
-                old_cap = cq["message"].get("caption", "")
+                event_date = order["e            elif "callback_query" in update:
+                cq = update["callback_query"]
+                tg_api("answerCallbackQuery", {"callback_query_id": cq["id"]})
+                action, order_id = cq["data"].split("_", 1)
+                db = load_db()
+                order = db["orders"].get(order_id)
+                if order:
+                    msg_id = cq["message"]["message_id"]
+                    old_cap = cq["message"].get("caption", "")
+                    event_date = order["event_date"]
+                    cust_id = str(order.get("customer_chat_id", ""))
+                    if action == "approve":
+                        cnt = db["approved_counts"].get(event_date, 0)
+                        if cnt >= 2:
+                            tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": f"⚠️ ዕለት {event_date} ድሮ 2 ትእዛዝ ተታሒዙ እዩ!"})
+                            continue
+                        order["status"] = "approved"
+                        db["approved_counts"][event_date] = cnt + 1
+                        save_db(db)
+                        tg_api("editMessageCaption", {
+                            "chat_id": ADMIN_CHAT_ID,
+                            "message_id": msg_id,
+                            "caption": old_cap + f"\n\n✅ APPROVED ({db['approved_counts'][event_date]}/2)"
+                        })
+                        if cust_id.isdigit():
+                            receipt = (
+                                f"🎉 እንቋዕ ደስ በለኩም {order['full_name']}!\n\n"
+                                f"✅ ተቐቢሉዎ ኣሎ፡ ዕለት ተታሒዙልኩም ኣሎ!\n"
+                                f"━━━━━━━━━━━━━━\n"
+                                f"🆔 Order ID: {order_id}\n"
+                                f"📦 ፓኬጅ: {order['category']} - {order['package_title']}\n"
+                                f"📅 ዕለት: {event_date} ({order['time_slot']})\n"
+                                f"📍 ቦታ: {order['location']}\n"
+                                f"💰 ጠቕላላ ዋጋ: {order['total_price']} ETB\n"
+                                f"💵 ዝተኸፍለ: {order['deposit_amount']} ETB\n"
+                                f"━━━━━━━━━━━━━━\n"
+                                f"ስለ ዝመረፁና ኣዚና ኢና ነመስግን!\n"
+                                f"🎬 ጉናዛ ፊልም ፕሮዳክሽን\n"
+                                f"📞 +251951413121 / +251966971275"
+                            )
+                            tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
+                    elif action == "reject":
+                        order["status"] = "rejected"
+                        save_db(db)
+                        tg_api("editMessageCaption", {
+                            "chat_id": ADMIN_CHAT_ID,
+                            "message_id": msg_id,
+                            "caption": old_cap + "\n\n❌ REJECTED (ተነጺጉ)"
+                        })
+                        if cust_id.isdigit():
+                            tg_api("sendMessage", {"chat_id": int(cust_id), "text": f"❌ ይቕሬታ {order['full_name']}! ናይ ክፍሊት መረጋገጺኹም (Order ID: {order_id}) ኣይተቐበለን። በጃኹም ትኽክለኛ ስክሪንሾት ደጊምኩም ልኣኹ ወይ በዚ ደውሉልና፦ +251951413121 / +251966971275"})
+        time.sleep(1)
 
-                if action == "approve":
-                    cnt = db["approved_counts"].get(event_date, 0)
-                    if cnt >= 2:
-                        tg_api("sendMessage", {"chat_id": ADMIN_CHAT_ID, "text": f"⚠️ ዕለት {event_date} ድሮ 2 ትእዛዛት ጸዲቖምላ እዮም!"})
-                        continue
-                    order["status"] = "approved"
-                    db["approved_counts"][event_date] = cnt + 1
-                    save_db(db)
-                    tg_api("editMessageCaption", {
-                        "chat_id": ADMIN_CHAT_ID, "message_id": msg_id,
-                        "caption": old_cap + f"\n\n✅ APPROVED ({db['approved_counts'][event_date]}/2)"
-                    })
-                    if str(cust_id).isdigit():
-                                               receipt = (
-                            f"🎉 እንቋዕ ደስ በለኩም {order['full_name']}!\n\n"
-                            f"✅ ተቐቢሉዎ ኣሎ፡ ዕለት ተታሒዙልኩም ኣሎ!\n"
-                            f"━━━━━━━━━━━━━━\n"
-                            f"🆔 Order ID: {order_id}\n"
-                            f"📦 ፓኬጅ: {order['category']} - {order['package_title']}\n"
-                            f"📅 ዕለት: {event_date} ({order['time_slot']})\n"
-                            f"📍 ቦታ: {order['location']}\n"
-                            f"💰 ጠቕላላ ዋጋ: {order['total_price']} ETB\n"
-                            f"💵 ዝተኸፍለ: {order['deposit_amount']} ETB\n"
-                            f"━━━━━━━━━━━━━━\n"
-                            f"ስለ ዝመረፁና ኣዚና ኢና ነመስግን!\n"
-                            f"🎬 ጉናዛ ፊልም ፕሮዳክሽን\n"
-                            f"📞 +251951413121 / +251966971275"
-                        )
-                tg_api("sendMessage", {"chat_id": int(cust_id), "text": receipt})
-
-if action == "reject":
-                    order["status"] = "rejected"
-                    save_db(db)
-                    tg_api("editMessageCaption", {
-                        "chat_id": ADMIN_CHAT_ID, "message_id": msg_id,
-                        "caption": old_cap + "\n\n❌ REJECTED (ተነጺጉ)"
-                    })
-                    if str(cust_id).isdigit():
-                      tg_api("sendMessage", {"chat_id": int(cust_id), "text": f"❌ ይቕሬታ {order['full_name']}! ናይ ክፍሊት መረጋገጺኹም (Order ID: {order_id}) ኣይተቐበለን። በጃኹም ትኽክለኛ ስክሪንሾት ደጊምኩም ልኣኹ ወይ በዚ ደውሉልና፦ +251951413121 / +251966971275"})
-                        
-time.sleep(1)
 
 class MiniAppHandler(BaseHTTPRequestHandler):
     def _cors(self):
