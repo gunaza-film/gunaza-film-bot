@@ -159,7 +159,7 @@ if action == "reject":
                     if str(cust_id).isdigit():
                       tg_api("sendMessage", {"chat_id": int(cust_id), "text": f"❌ ይቕሬታ {order['full_name']}! ናይ ክፍሊት መረጋገጺኹም (Order ID: {order_id}) ኣይተቐበለን። በጃኹም ትኽክለኛ ስክሪንሾት ደጊምኩም ልኣኹ ወይ በዚ ደውሉልና፦ +251951413121 / +251966971275"})
                         
-        time.sleep(1)
+time.sleep(1)
 
 class MiniAppHandler(BaseHTTPRequestHandler):
     def _cors(self):
