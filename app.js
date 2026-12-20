@@ -232,7 +232,7 @@ document.getElementById("bookingForm").addEventListener("submit", async function
     formData.append("event_date", document.getElementById("eventDate").value);
     formData.append("time_slot", document.getElementById("timeSlot").value);
     formData.append("location", document.getElementById("location").value);
-    formData.append("tx_id", document.getElementById("txId").value);
+    formData.append("tx_id", "ፎቶ ጥራይ ተላኢኹ");
     formData.append("notes", document.getElementById("notes").value);
     formData.append("receipt", document.getElementById("receiptFile").files[0]);
 
